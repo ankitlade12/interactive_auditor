@@ -10,14 +10,7 @@ import { ContractLedger } from "@/components/ContractLedger";
 import { RiskReport } from "@/components/RiskReport";
 import { ConsentLog } from "@/components/ConsentLog";
 import { ThreadViewer } from "@/components/ThreadViewer";
-
-const SAMPLE_THREAD = `Sarah: Hey team, can someone take the lead on the Q4 presentation?
-Mike: I can probably help with that.
-Sarah: Great! When can you have a draft ready?
-Mike: ASAP, I'll try to get something together.
-Lisa: Sounds good to me.
-Sarah: @Mike please make sure to include the revenue numbers from Jake's team.
-Mike: Will do.`;
+import { SAMPLE_THREADS } from "@/lib/sample_threads";
 
 interface ClarificationPrompt {
   question: string;
@@ -100,21 +93,86 @@ interface AuditResult {
   clarification_prompts?: ClarificationPrompt[];
 }
 
+interface StreamingProgress {
+  stage: string;
+  message: string;
+  progress: number;
+  complete: boolean;
+}
+
+interface HistoryEntry {
+  id: string;
+  timestamp: string;
+  thread_preview: string;
+  health_score: number;
+  result: AuditResult;
+}
+
+const HISTORY_KEY = "commitment_compiler_history";
+const MAX_HISTORY = 5;
+
 export default function Home() {
   const [thread, setThread] = useState("");
   const [result, setResult] = useState<AuditResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+  const [streamProgress, setStreamProgress] = useState<StreamingProgress | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+
+  // Load history from localStorage on mount
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(HISTORY_KEY);
+      if (stored) {
+        setHistory(JSON.parse(stored));
+      }
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, []);
+
+  // Save result to history when audit completes
+  useEffect(() => {
+    if (result && thread) {
+      const entry: HistoryEntry = {
+        id: Date.now().toString(),
+        timestamp: new Date().toLocaleString(),
+        thread_preview: thread.slice(0, 50) + (thread.length > 50 ? "..." : ""),
+        health_score: result.health_score,
+        result,
+      };
+
+      setHistory((prev) => {
+        const updated = [entry, ...prev.slice(0, MAX_HISTORY - 1)];
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore localStorage errors
+        }
+        return updated;
+      });
+    }
+  }, [result, thread]);
+
+  const loadFromHistory = useCallback((entry: HistoryEntry) => {
+    setThread(entry.result.speech_acts.map(s => `${s.speaker}: ${s.text}`).join("\n"));
+    setResult(entry.result);
+  }, []);
 
   const handleAudit = useCallback(async () => {
     if (!thread.trim()) return;
 
     setIsLoading(true);
     setError(null);
+    setStreamProgress(null);
+    setResult(null);
 
     try {
-      const response = await fetch("http://localhost:8000/audit", {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+      // Use streaming endpoint
+      const response = await fetch(`${apiUrl}/audit/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ thread }),
@@ -124,8 +182,42 @@ export default function Home() {
         throw new Error("Failed to audit thread");
       }
 
-      const data = await response.json();
-      setResult(data);
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("No response body");
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // Parse SSE events from buffer
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || ""; // Keep incomplete line in buffer
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              setStreamProgress({
+                stage: data.stage,
+                message: data.message,
+                progress: data.progress || 0,
+                complete: data.complete,
+              });
+
+              if (data.complete && data.result) {
+                setResult(data.result);
+              }
+            } catch {
+              // Ignore parse errors for incomplete JSON
+            }
+          }
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
     } finally {
@@ -146,8 +238,11 @@ export default function Home() {
     setTimeout(() => setHighlightedIndex(null), 3000);
   }, []);
 
-  const loadSample = useCallback(() => {
-    setThread(SAMPLE_THREAD);
+  const loadSample = useCallback((index: number = 0) => {
+    const sample = SAMPLE_THREADS[index];
+    if (sample) {
+      setThread(sample.thread);
+    }
   }, []);
 
   const exportMarkdown = useCallback(() => {
@@ -212,13 +307,83 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" onClick={loadSample}>
-              Load Sample
-            </Button>
-            {result && (
-              <Button variant="outline" size="sm" onClick={exportMarkdown}>
-                Export Receipt
+            <div className="relative group">
+              <Button variant="outline" size="sm" className="pr-8">
+                📋 Load Sample
               </Button>
+              <div className="absolute right-0 top-full mt-1 w-64 bg-slate-800 border border-slate-700 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+                {SAMPLE_THREADS.map((sample, index) => (
+                  <button
+                    key={sample.id}
+                    onClick={() => loadSample(index)}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-700 first:rounded-t-lg last:rounded-b-lg transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs px-1.5 py-0.5 rounded ${sample.category === "slack" ? "bg-purple-500/20 text-purple-400" :
+                        sample.category === "email" ? "bg-blue-500/20 text-blue-400" :
+                          sample.category === "meeting" ? "bg-green-500/20 text-green-400" :
+                            "bg-orange-500/20 text-orange-400"
+                        }`}>
+                        {sample.category}
+                      </span>
+                      <span className="text-sm text-slate-300">{sample.title}</span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">{sample.description}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* History dropdown */}
+            {history.length > 0 && (
+              <div className="relative group">
+                <Button variant="outline" size="sm">
+                  📜 History ({history.length})
+                </Button>
+                <div className="absolute right-0 top-full mt-1 w-72 bg-slate-800 border border-slate-700 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+                  {history.map((entry) => (
+                    <button
+                      key={entry.id}
+                      onClick={() => loadFromHistory(entry)}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-700 first:rounded-t-lg last:rounded-b-lg transition-colors"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-500">{entry.timestamp}</span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded ${entry.health_score >= 70 ? "bg-green-500/20 text-green-400" :
+                            entry.health_score >= 40 ? "bg-yellow-500/20 text-yellow-400" :
+                              "bg-red-500/20 text-red-400"
+                          }`}>
+                          {entry.health_score}/100
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5 truncate">{entry.thread_preview}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {result && (
+              <>
+                <Button variant="outline" size="sm" onClick={exportMarkdown}>
+                  📄 Export MD
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = "audit-result.json";
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                >
+                  📋 Export JSON
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -246,7 +411,34 @@ export default function Home() {
                     className="flex-1 min-h-[400px] bg-transparent border-0 resize-none focus-visible:ring-0 text-slate-300 placeholder:text-slate-600"
                   />
 
-                  <div className="pt-4 border-t border-slate-800/50">
+                  <div className="pt-4 border-t border-slate-800/50 space-y-3">
+                    {/* Progress indicator during streaming */}
+                    {isLoading && streamProgress && (
+                      <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700/50">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs text-slate-400 uppercase tracking-wider">
+                            {streamProgress.stage === "stage_a" && "🔍 Classifying Speech Acts"}
+                            {streamProgress.stage === "stage_b" && "📋 Extracting Commitments"}
+                            {streamProgress.stage === "stage_c" && "⚠️ Detecting Conflicts"}
+                            {streamProgress.stage === "stage_d" && "✅ Verifying Evidence"}
+                            {streamProgress.stage === "stage_e" && "💬 Generating Clarifications"}
+                            {streamProgress.stage === "parsing" && "📝 Parsing Thread"}
+                            {streamProgress.stage === "complete" && "✨ Complete!"}
+                          </span>
+                          <span className="text-xs text-slate-500">{streamProgress.progress}%</span>
+                        </div>
+                        <div className="w-full bg-slate-700/50 rounded-full h-1.5 overflow-hidden">
+                          <motion.div
+                            className="h-full bg-gradient-to-r from-blue-500 to-purple-500"
+                            initial={{ width: 0 }}
+                            animate={{ width: `${streamProgress.progress}%` }}
+                            transition={{ duration: 0.3 }}
+                          />
+                        </div>
+                        <p className="text-xs text-slate-500 mt-2">{streamProgress.message}</p>
+                      </div>
+                    )}
+
                     <Button
                       onClick={handleAudit}
                       disabled={!thread.trim() || isLoading}
@@ -260,7 +452,7 @@ export default function Home() {
                           >
                             ⚙️
                           </motion.span>
-                          Auditing...
+                          {streamProgress ? streamProgress.message : "Starting..."}
                         </span>
                       ) : (
                         "🔍 Audit Thread"

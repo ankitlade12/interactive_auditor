@@ -233,6 +233,7 @@ Uses GPT-4o to generate natural, context-aware questions to resolve ambiguity:
 ### Dashboard
 - **Split-Pane Layout** — Thread on left, results on right
 - **Animated Health Gauge** — Visual score with formula breakdown
+- **Real-Time Progress** — Live progress bar with stage-by-stage updates
 - **Evidence Click-through** — Click commitment to highlight source message
 - **Hedge Highlighting** — "probably", "ASAP", "try" marked visually
 
@@ -259,6 +260,8 @@ Uses GPT-4o to generate natural, context-aware questions to resolve ambiguity:
 
 ### Export
 - **Markdown Receipt** — Full audit as downloadable .md file
+- **JSON Export** — Structured data for programmatic use
+- **Audit History** — Last 5 audits saved locally with quick recall
 
 ---
 
@@ -308,11 +311,12 @@ npm run dev
 ### Usage
 
 1. Open [http://localhost:3000](http://localhost:3000)
-2. Paste a Slack/Email thread (format: `Speaker: message`)
-3. Click **Audit Thread**
-4. Review commitments, risks, and health score
-5. Copy clarification prompts to resolve gaps
-6. Export markdown receipt
+2. Paste a Slack/Email thread (format: `Speaker: message` or Slack JSON export)
+3. Or hover **Load Sample** → select a sample scenario
+4. Click **Audit Thread** and watch the progress bar
+5. Review commitments, risks, and health score
+6. Copy clarification prompts to resolve gaps
+7. Export as Markdown or JSON
 
 ---
 
@@ -382,10 +386,30 @@ commitment-compiler/
 
 ## Configuration
 
+### Local Development
+
 ```bash
-# .env file
+# Backend .env file
 OPENAI_API_KEY=your_key_here    # Required: OpenAI API key
+FRONTEND_URL=http://localhost:3000  # Optional: CORS origin
+
+# Frontend .env.local file
+NEXT_PUBLIC_API_URL=http://localhost:8000  # Optional: API URL
 ```
+
+### Deployment
+
+**Frontend (Vercel):**
+```bash
+cd frontend && vercel deploy
+```
+Set `NEXT_PUBLIC_API_URL` to your backend URL.
+
+**Backend (Railway/Render):**
+```bash
+railway up  # or use render.toml
+```
+Set `OPENAI_API_KEY` and `FRONTEND_URL` for CORS.
 
 ---
 
