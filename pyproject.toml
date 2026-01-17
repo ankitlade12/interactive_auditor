@@ -1,5 +1,5 @@
 [project]
-name = "interaction-auditor"
+name = "commitment-compiler"
 version = "0.1.0"
 description = "Compile conversations into contracts - Transform messy Slack/Email threads into structured Execution Contracts with verifiable commitments, consent logs, and risk detection."
 readme = "README.md"

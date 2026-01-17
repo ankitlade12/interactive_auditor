@@ -1,5 +1,5 @@
 """
-The Interaction Auditor - FastAPI Backend
+Commitment Compiler - FastAPI Backend
 
 Exposes the /audit endpoint to process conversation threads.
 """
@@ -13,7 +13,7 @@ from .schemas import ThreadInput, AuditResult
 from .pipeline import run_audit_pipeline
 
 app = FastAPI(
-    title="The Interaction Auditor",
+    title="Commitment Compiler",
     description="Compile messy conversation threads into structured Execution Contracts",
     version="1.0.0"
 )
@@ -31,7 +31,7 @@ app.add_middleware(
 @app.get("/")
 def root():
     return {
-        "name": "The Interaction Auditor",
+        "name": "Commitment Compiler",
         "description": "Compile conversations into contracts",
         "endpoints": {
             "/audit": "POST - Audit a conversation thread",

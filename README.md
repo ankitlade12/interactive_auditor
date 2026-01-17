@@ -1,4 +1,4 @@
-# The Interaction Auditor
+# Commitment Compiler
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Next.js 14](https://img.shields.io/badge/Next.js-14+-black.svg)](https://nextjs.org/)
@@ -28,7 +28,7 @@ Team communication is broken:
 
 ## The Solution
 
-The Interaction Auditor treats conversation as a **protocol**, not just text:
+Commitment Compiler treats conversation as a **protocol**, not just text:
 
 - **Speech acts are classified** (Directive, Commissive, Acceptance, Hedge, Objection)
 - **Commitments are extracted** with 4 required pillars (Owner, Action, Deadline, Deliverable)
@@ -288,8 +288,8 @@ Uses GPT-4o to generate natural, context-aware questions to resolve ambiguity:
 
 ```bash
 # Clone and navigate
-git clone https://github.com/your-repo/interaction-auditor.git
-cd interaction-auditor
+git clone https://github.com/ankitlade12/commitment-compiler.git
+cd commitment-compiler
 
 # Backend setup
 uv sync
@@ -359,7 +359,7 @@ Mike: Will do.
 ## Project Structure
 
 ```
-interaction-auditor/
+commitment-compiler/
 ├── src/
 │   ├── main.py              # FastAPI app and /audit endpoint
 │   ├── pipeline.py          # 5-stage compiler pipeline
@@ -417,7 +417,7 @@ OPENAI_API_KEY=your_key_here    # Required: OpenAI API key
 
 ### The Gap We Fill
 
-| Feature | Chat Tools | Project Management | Interaction Auditor |
+| Feature | Chat Tools | Project Management | Commitment Compiler |
 |---------|-----------|-------------------|---------------------|
 | Conversation Storage | Yes | No | Yes |
 | Commitment Extraction | No | Manual | Automatic |

@@ -206,7 +206,7 @@ export default function Home() {
               <span className="text-xl">📋</span>
             </div>
             <div>
-              <h1 className="text-xl font-bold text-white">The Interaction Auditor</h1>
+              <h1 className="text-xl font-bold text-white">Commitment Compiler</h1>
               <p className="text-xs text-slate-400">Compile conversations into contracts</p>
             </div>
           </div>

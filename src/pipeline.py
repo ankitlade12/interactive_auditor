@@ -1,4 +1,4 @@
-"""The Interaction Auditor - 4-Stage Compiler Pipeline"""
+"""Commitment Compiler - 4-Stage Compiler Pipeline"""
 
 import json
 import os

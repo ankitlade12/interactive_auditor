@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "The Interaction Auditor | Compile Conversations into Contracts",
+  title: "Commitment Compiler | Compile Conversations into Contracts",
   description: "Transform messy Slack/Email threads into structured Execution Contracts with verifiable commitments, consent logs, and risk detection.",
 };
 

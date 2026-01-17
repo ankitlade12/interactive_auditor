@@ -1,4 +1,4 @@
-"""Pydantic schemas for The Interaction Auditor."""
+"""Pydantic schemas for Commitment Compiler."""
 
 from pydantic import BaseModel
 from enum import Enum
